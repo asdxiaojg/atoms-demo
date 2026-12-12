@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Atoms Demo · AI 应用生成器</title>
+    <meta
+      name="description"
+      content="用一句话描述需求，AI 实时生成完整可运行的单文件网页应用。对话即迭代，版本自动存档，随时回滚与导出。"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <div class="app" id="app">
+      <!-- 左侧项目栏 -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+          <span class="logo">◆</span>
+          <span class="brand-name">Atoms Demo</span>
+        </div>
+
+        <button class="btn btn-new" id="btn-new-project">＋ 新建项目</button>
+
+        <div class="project-list" id="project-list"></div>
+
+        <div class="sidebar-footer">
+          <button class="btn btn-ghost" id="btn-settings">⚙ 模型设置</button>
+          <button class="btn btn-ghost btn-icon" id="btn-theme" title="切换主题">🌙</button>
+        </div>
+      </aside>
+
+      <!-- 主区域 -->
+      <main class="main">
+        <header class="topbar">
+          <button class="btn btn-ghost btn-icon menu-btn" id="btn-menu" aria-label="菜单">☰</button>
+          <div class="topbar-title" id="topbar-title">Atoms Demo</div>
+          <div class="topbar-actions">
+            <span class="badge" id="model-badge">未配置模型</span>
+          </div>
+        </header>
+
+        <!-- 初始落地页 -->
+        <section class="hero" id="hero">
+          <div class="hero-inner">
+            <h1>把想法变成<span class="accent">可运行的应用</span></h1>
+            <p class="hero-sub">
+              用一句话描述需求，AI 实时生成完整可运行的代码。对话即迭代，每个版本自动存档，随时回滚与导出。
+            </p>
+
+            <div class="hero-input">
+              <textarea
+                id="hero-prompt"
+                rows="3"
+                placeholder="描述你想要的应用，例如：一个支持分类统计的记账本，带月度饼图"
+              ></textarea>
+              <div class="hero-input-foot">
+                <div class="hero-foot-left">
+                  <button class="btn btn-ghost btn-icon mic-btn" id="btn-mic-hero" title="语音输入">🎤</button>
+                  <span class="hint">Enter 发送 · Shift+Enter 换行 · / 命令</span>
+                </div>
+                <button class="btn btn-primary" id="btn-generate">生成应用</button>
+              </div>
+            </div>
+
+            <div class="examples" id="examples"></div>
+
+            <p class="hero-note" id="hero-note">
+              已预置示例项目可直接体验 · 未配置 Key 时自动用「演示模式」模拟生成，配置 Key 后生成真实应用
+            </p>
+          </div>
+        </section>
+
+        <!-- 工作区：对话 + 预览 -->
+        <section class="workspace hidden" id="workspace">
+          <div class="chat-panel">
+            <div class="chat-messages" id="chat-messages"></div>
+            <div class="chat-input">
+              <textarea
+                id="chat-prompt"
+                rows="1"
+                placeholder="继续提修改，或输入 / 唤出命令"
+              ></textarea>
+              <button class="btn btn-ghost btn-icon mic-btn" id="btn-mic-chat" title="语音输入">🎤</button>
+              <button class="btn btn-primary" id="btn-iterate">发送</button>
+            </div>
+          </div>
+
+          <div class="preview-panel">
+            <div class="preview-toolbar">
+              <button class="btn btn-ghost btn-stop hidden" id="btn-stop">■ 停止</button>
+              <span class="toolbar-label">版本</span>
+              <select class="select" id="version-select"></select>
+              <span class="spacer"></span>
+              <button class="btn btn-ghost" id="btn-code">代码</button>
+              <button class="btn btn-ghost" id="btn-diff">对比</button>
+              <button class="btn btn-ghost" id="btn-copy">复制</button>
+              <button class="btn btn-ghost" id="btn-export">导出</button>
+              <button class="btn btn-ghost" id="btn-fullscreen">全屏</button>
+            </div>
+            <div class="preview-body">
+              <iframe
+                id="preview-frame"
+                class="preview-frame"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads allow-fullscreen"
+                title="应用预览"
+              ></iframe>
+              <div class="code-view hidden" id="code-view">
+                <pre id="code-content"></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- 设置弹窗 -->
+    <div class="modal-mask hidden" id="settings-modal">
+      <div class="modal">
+        <div class="modal-head">
+          <h2>模型设置</h2>
+          <button class="btn btn-ghost btn-icon" id="btn-close-settings">✕</button>
+        </div>
+        <div class="modal-body">
+          <label class="field field-check">
+            <span class="check-row">
+              <input type="checkbox" id="set-demo" />
+              <span>演示模式（无需 API Key，模拟流式生成）</span>
+            </span>
+          </label>
+
+          <label class="field">
+            <span>服务商</span>
+            <select class="select" id="set-provider"></select>
+          </label>
+
+          <label class="field">
+            <span>API Key</span>
+            <input
+              class="input"
+              id="set-apikey"
+              type="password"
+              autocomplete="off"
+              placeholder="sk-..."
+            />
+            <small class="field-note" id="set-key-hint"></small>
+          </label>
+
+          <label class="field">
+            <span>Base URL</span>
+            <input class="input" id="set-baseurl" type="text" placeholder="https://api.openai.com/v1" />
+          </label>
+
+          <label class="field">
+            <span>模型</span>
+            <input class="input" id="set-model" type="text" list="set-model-list" placeholder="gpt-4o-mini" />
+            <datalist id="set-model-list"></datalist>
+          </label>
+
+          <p class="field-note">
+            Key 仅保存在当前浏览器 localStorage，不会上传到任何服务器。请选择支持浏览器跨域（CORS）的接口。
+          </p>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" id="btn-test">测试连接</button>
+          <div class="spacer"></div>
+          <button class="btn btn-primary" id="btn-save-settings">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 版本对比弹窗 -->
+    <div class="modal-mask hidden" id="diff-modal">
+      <div class="modal modal-wide">
+        <div class="modal-head">
+          <h2>版本对比</h2>
+          <button class="btn btn-ghost btn-icon" id="btn-close-diff">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="diff-selects">
+            <label class="field">
+              <span>从版本</span>
+              <select class="select" id="diff-from"></select>
+            </label>
+            <label class="field">
+              <span>到版本</span>
+              <select class="select" id="diff-to"></select>
+            </label>
+          </div>
+          <div class="diff-timeline" id="diff-timeline"></div>
+          <div class="diff-stats" id="diff-stats"></div>
+          <div class="diff-view" id="diff-view"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slash-menu hidden" id="slash-menu"></div>
+
+    <div class="toast hidden" id="toast"></div>
+
+    <script src="seed-data.js"></script>
+    <script src="lib.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
