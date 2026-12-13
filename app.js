@@ -686,7 +686,7 @@ render();
       : `需求：${prompt}`;
 
     switchToWorkspace();
-    appendMessage("user", prompt + "（赛马 · " + lanes + " 路并行）");
+    appendMessage("user", prompt);
 
     const strategies = RACE_STRATEGIES.slice(0, lanes);
 
