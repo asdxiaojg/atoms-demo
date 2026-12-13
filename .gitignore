@@ -1,3 +1,26 @@
+# macOS
 .DS_Store
+
+# 日志
 *.log
+
+# 工具/插件生成目录
+.screenshots/
 .trae-html-share-packages/
+
+# 依赖与构建产物（若未来引入构建链）
+node_modules/
+dist/
+build/
+
+# 环境变量与密钥
+.env
+.env.local
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 数据库
+*.db
+*.sqlite
