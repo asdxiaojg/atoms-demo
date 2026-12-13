@@ -788,15 +788,24 @@ render();
       candidates.forEach((c) => {
         const card = document.createElement("div");
         card.className = "race-card" + (c === selected ? " active" : "");
-        card.innerHTML =
-          '<div class="race-card-head"><span class="race-card-name">' +
-          c.strategy.name +
-          '</span><span class="race-card-score">' +
-          c.score +
-          ' 分</span></div>' +
-          '<p class="race-card-summary">' +
-          (c.summary || "已生成") +
-          "</p>";
+
+        const head = document.createElement("div");
+        head.className = "race-card-head";
+        const name = document.createElement("span");
+        name.className = "race-card-name";
+        name.textContent = c.strategy.name;
+        const score = document.createElement("span");
+        score.className = "race-card-score";
+        score.textContent = c.score + " 分";
+        head.appendChild(name);
+        head.appendChild(score);
+
+        const summary = document.createElement("p");
+        summary.className = "race-card-summary";
+        summary.textContent = c.summary || "已生成";
+
+        card.appendChild(head);
+        card.appendChild(summary);
         card.onclick = () => {
           selected = c;
           renderRacePreview(c.code);
