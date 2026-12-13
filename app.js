@@ -712,6 +712,7 @@ render();
     streamAbort = controller;
 
     const results = [];
+    let aborted = false;
     await Promise.all(
       strategies.map(async (s, idx) => {
         const lane = laneEls[idx];
@@ -732,6 +733,7 @@ render();
             await streamChat(state.settings, messages, controller.signal, onChunk);
           }
         } catch (e) {
+          if (e.name === "AbortError") aborted = true;
           status.textContent = e.name === "AbortError" ? "已停止" : "失败";
           lane.classList.add("failed");
           results.push({ code: "", summary: "", score: -1, strategy: s });
@@ -757,7 +759,7 @@ render();
 
     const ok = results.filter((r) => r.score >= 0).sort((a, b) => b.score - a.score);
     if (!ok.length) {
-      appendMessage("assistant", "赛马生成失败，请重试。");
+      appendMessage("assistant", aborted ? "已停止生成。" : "赛马生成失败，请重试。");
       cleanupEmptyProject(project, prompt);
       return;
     }
