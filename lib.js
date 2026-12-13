@@ -100,11 +100,38 @@
     return { rows, added, removed };
   }
 
+  function scoreApp(code) {
+    // 启发式评分：零额外 API 调用，用于「赛马模式」多路结果择优。
+    // 从完整性、持久化、交互、响应式、UI 质量、规模六个维度打分。
+    if (!code || !code.trim()) return 0;
+    let score = 0;
+    if (/<!doctype html>/i.test(code)) score += 10;
+    if (/<html/i.test(code)) score += 8;
+    if (/<style/i.test(code)) score += 8;
+    if (/<script/i.test(code)) score += 12;
+    if (/localStorage|indexedDB/.test(code)) score += 18;
+    const handlers = (code.match(/addEventListener|onclick|onsubmit|oninput|onchange|onkeydown/gi) || []).length;
+    score += Math.min(handlers, 10) * 3;
+    const controls = (code.match(/<input\b|<\/textarea>|<select\b|<button\b|<form\b/i) || []).length;
+    score += Math.min(controls, 8) * 2;
+    if (/viewport/i.test(code)) score += 5;
+    if (/@media/.test(code)) score += 5;
+    if (/flex|grid/.test(code)) score += 4;
+    if (/--[a-z-]+\s*:/.test(code)) score += 5;
+    if (/transition|animation|@keyframes|:hover/.test(code)) score += 4;
+    const len = code.length;
+    if (len > 3000) score += 6;
+    else if (len > 1200) score += 4;
+    else if (len < 300) score -= 10;
+    return score;
+  }
+
   window.AtomsLib = {
     extractCode,
     extractSummary,
     fastDiff,
     diffLines,
     buildDiffRows,
+    scoreApp,
   };
 })();

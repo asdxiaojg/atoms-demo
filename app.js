@@ -8,7 +8,7 @@
   "use strict";
 
   /* 纯函数库：代码解析 + 版本 diff（见 lib.js，可独立测试） */
-  const { extractCode, extractSummary, diffLines, buildDiffRows } =
+  const { extractCode, extractSummary, diffLines, buildDiffRows, scoreApp } =
     window.AtomsLib || {};
 
   /* ---------------- 常量与配置 ---------------- */
@@ -94,6 +94,12 @@
     "番茄钟 + 待办清单",
     "可玩的贪吃蛇小游戏",
     "咖啡店落地页，含菜单和预约表单",
+  ];
+
+  const RACE_STRATEGIES = [
+    { name: "标准版", tag: "功能优先", directive: "忠实还原需求，功能完整、结构清晰、可用性优先。" },
+    { name: "视觉版", tag: "视觉优先", directive: "视觉惊艳：精致的排版、配色、间距、圆角与过渡动效，界面美观大方。" },
+    { name: "增强版", tag: "体验增强", directive: "在需求基础上额外增加实用的小功能与交互细节，让体验更完整、更惊喜。" },
   ];
 
   const SYSTEM_PROMPT = `你是资深前端工程师。根据用户需求生成一个完整、可直接运行的单文件 HTML 应用。
@@ -501,6 +507,183 @@ render();
     renderProjects();
     setGeneratingUI(false);
     isGenerating = false;
+  }
+
+  /* ---------------- 赛马模式（多路并行生成 + 择优） ---------------- */
+
+  function openRaceModal() {
+    $("race-modal").classList.remove("hidden");
+  }
+
+  function closeRaceModal() {
+    $("race-modal").classList.add("hidden");
+  }
+
+  function renderRacePreview(code) {
+    const frame = $("race-preview-frame");
+    const theme = document.documentElement.getAttribute("data-theme") || "dark";
+    frame.srcdoc = code.replace(/<html([^>]*)>/i, '<html$1 data-theme="' + theme + '">');
+  }
+
+  async function raceGenerate(prompt, lanes) {
+    if (!prompt.trim()) {
+      toast("请先输入需求描述");
+      return;
+    }
+    if (isGenerating) {
+      toast("正在生成中，请稍候…");
+      return;
+    }
+
+    const useDemo = !!state.settings.demoMode || !state.settings.apiKey;
+    if (useDemo) toast("演示模式：赛马为模拟并行生成");
+
+    let project = getActiveProject();
+    if (!project) {
+      project = newProject(prompt);
+      state.projects.unshift(project);
+      state.activeId = project.id;
+      localStorage.setItem(STORE.activeId, project.id);
+      saveProjects();
+      renderProjects();
+      $("topbar-title").textContent = project.name;
+    }
+
+    const existing = getCurrentVersion(project);
+    if (!existing) clearPreview();
+    const base = existing
+      ? `现有代码：\n\`\`\`html\n${existing.code}\n\`\`\`\n\n修改需求：${prompt}`
+      : `需求：${prompt}`;
+
+    switchToWorkspace();
+    appendMessage("user", prompt + "（赛马 · " + lanes + " 路并行）");
+
+    const strategies = RACE_STRATEGIES.slice(0, lanes);
+
+    // 赛马进度面板
+    const board = document.createElement("div");
+    board.className = "race-board";
+    const laneEls = strategies.map((s) => {
+      const lane = document.createElement("div");
+      lane.className = "race-lane";
+      lane.innerHTML =
+        '<div class="race-lane-head"><span class="race-lane-name">' +
+        s.name +
+        '</span><span class="race-lane-status">准备中…</span></div>';
+      board.appendChild(lane);
+      return lane;
+    });
+    $("chat-messages").appendChild(board);
+    board.scrollIntoView({ block: "end" });
+
+    isGenerating = true;
+    setGeneratingUI(true);
+    const controller = new AbortController();
+    streamAbort = controller;
+
+    const results = [];
+    await Promise.all(
+      strategies.map(async (s, idx) => {
+        const lane = laneEls[idx];
+        const status = lane.querySelector(".race-lane-status");
+        const messages = [
+          { role: "system", content: SYSTEM_PROMPT + "\n本次生成风格要求：" + s.directive },
+          { role: "user", content: base },
+        ];
+        let raw = "";
+        status.textContent = "生成中…";
+        const onChunk = (delta) => {
+          raw += delta;
+        };
+        try {
+          if (useDemo) {
+            await mockStreamChat(messages, controller.signal, onChunk, project.id + "-race-" + idx);
+          } else {
+            await streamChat(state.settings, messages, controller.signal, onChunk);
+          }
+        } catch (e) {
+          status.textContent = e.name === "AbortError" ? "已停止" : "失败";
+          lane.classList.add("failed");
+          results.push({ code: "", summary: "", score: -1, strategy: s });
+          return;
+        }
+        const code = extractCode(raw);
+        if (!code) {
+          status.textContent = "未解析出代码";
+          lane.classList.add("failed");
+          results.push({ code: "", summary: "", score: -1, strategy: s });
+          return;
+        }
+        const score = scoreApp(code);
+        status.textContent = "✓ " + score + " 分";
+        lane.classList.add("done");
+        results.push({ code, summary: extractSummary(raw), score, strategy: s });
+      })
+    );
+
+    streamAbort = null;
+    setGeneratingUI(false);
+    isGenerating = false;
+
+    const ok = results.filter((r) => r.score >= 0).sort((a, b) => b.score - a.score);
+    if (!ok.length) {
+      appendMessage("assistant", "赛马生成失败，请重试。");
+      cleanupEmptyProject(project, prompt);
+      return;
+    }
+    showRaceResult(project, ok, prompt);
+  }
+
+  function showRaceResult(project, candidates, prompt) {
+    let selected = candidates[0];
+    const list = $("race-results");
+
+    function renderCards() {
+      list.innerHTML = "";
+      candidates.forEach((c) => {
+        const card = document.createElement("div");
+        card.className = "race-card" + (c === selected ? " active" : "");
+        card.innerHTML =
+          '<div class="race-card-head"><span class="race-card-name">' +
+          c.strategy.name +
+          '</span><span class="race-card-score">' +
+          c.score +
+          ' 分</span></div>' +
+          '<p class="race-card-summary">' +
+          (c.summary || "已生成") +
+          "</p>";
+        card.onclick = () => {
+          selected = c;
+          renderRacePreview(c.code);
+          renderCards();
+        };
+        list.appendChild(card);
+      });
+      renderRacePreview(selected.code);
+    }
+
+    renderCards();
+
+    $("btn-race-confirm").onclick = () => {
+      const version = {
+        id: uid(),
+        instruction: prompt,
+        code: selected.code,
+        summary: selected.strategy.name + " · " + (selected.summary || "已生成"),
+        createdAt: Date.now(),
+      };
+      project.versions.push(version);
+      project.currentVersionId = version.id;
+      project.updatedAt = Date.now();
+      saveProjects();
+      renderVersion(version);
+      renderVersions();
+      renderProjects();
+      closeRaceModal();
+      appendMessage("assistant", "已采用「" + selected.strategy.name + "」生成的应用，当前共 " + project.versions.length + " 个版本。");
+      toast("已采用「" + selected.strategy.name + "」版本");
+    };
+    openRaceModal();
   }
 
   /* ---------------- 渲染 ---------------- */
@@ -969,6 +1152,7 @@ render();
   function setGeneratingUI(on) {
     $("btn-generate").disabled = on;
     $("btn-iterate").disabled = on;
+    $("btn-race").disabled = on;
     $("btn-stop").classList.toggle("hidden", !on);
   }
 
@@ -1265,6 +1449,12 @@ render();
       $("hero-prompt").value = "";
     });
 
+    $("btn-race").addEventListener("click", () => {
+      const lanes = parseInt($("race-lanes").value, 10) || 3;
+      raceGenerate($("hero-prompt").value, lanes);
+      $("hero-prompt").value = "";
+    });
+
     $("hero-prompt").addEventListener("keydown", (e) => {
       if (handleSlashKeydown($("hero-prompt"), e)) return;
       if (e.key === "Enter" && !e.shiftKey) {
@@ -1375,6 +1565,7 @@ render();
     $("btn-stop").addEventListener("click", stopGeneration);
     $("btn-diff").addEventListener("click", openDiff);
     $("btn-close-diff").addEventListener("click", closeDiff);
+    $("btn-close-race").addEventListener("click", closeRaceModal);
     $("diff-from").addEventListener("change", () => { renderDiffView(); renderTimeline(getActiveProject()); });
     $("diff-to").addEventListener("change", () => { renderDiffView(); renderTimeline(getActiveProject()); });
 
@@ -1386,10 +1577,15 @@ render();
       if (e.target === $("diff-modal")) closeDiff();
     });
 
+    $("race-modal").addEventListener("click", (e) => {
+      if (e.target === $("race-modal")) closeRaceModal();
+    });
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeSettings();
         closeDiff();
+        closeRaceModal();
       }
     });
   }

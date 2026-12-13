@@ -59,7 +59,14 @@
                   <button class="btn btn-ghost btn-icon mic-btn" id="btn-mic-hero" title="语音输入">🎤</button>
                   <span class="hint">Enter 发送 · Shift+Enter 换行 · / 命令</span>
                 </div>
-                <button class="btn btn-primary" id="btn-generate">生成应用</button>
+                <div class="hero-foot-right">
+                  <select class="select race-lanes" id="race-lanes" title="赛马并行路数">
+                    <option value="2">2 路</option>
+                    <option value="3" selected>3 路</option>
+                  </select>
+                  <button class="btn btn-race" id="btn-race" title="多路并行生成，自动评分择优">🏇 赛马</button>
+                  <button class="btn btn-primary" id="btn-generate">生成应用</button>
+                </div>
               </div>
             </div>
 
@@ -190,6 +197,34 @@
           <div class="diff-timeline" id="diff-timeline"></div>
           <div class="diff-stats" id="diff-stats"></div>
           <div class="diff-view" id="diff-view"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 赛马结果弹窗 -->
+    <div class="modal-mask hidden" id="race-modal">
+      <div class="modal modal-wide">
+        <div class="modal-head">
+          <h2>🏇 赛马结果 · 点击候选预览</h2>
+          <button class="btn btn-ghost btn-icon" id="btn-close-race">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="field-note">已按「完整性 / 持久化 / 交互 / 响应式 / UI」自动评分排序。点击候选预览效果，点右下角采用最优版本。</p>
+          <div class="race-layout">
+            <div class="race-results" id="race-results"></div>
+            <div class="race-preview">
+              <iframe
+                id="race-preview-frame"
+                class="race-preview-frame"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads allow-fullscreen"
+                title="候选预览"
+              ></iframe>
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <div class="spacer"></div>
+          <button class="btn btn-primary" id="btn-race-confirm">采用选中版本</button>
         </div>
       </div>
     </div>

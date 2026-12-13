@@ -1012,3 +1012,157 @@ body {
   font-size: 12px;
   padding: 4px 12px;
 }
+
+/* ---------- 赛马模式 ---------- */
+.hero-foot-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.race-lanes {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.btn-race {
+  background: linear-gradient(135deg, var(--brand), var(--brand-strong));
+  color: #04130a;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.btn-race:hover {
+  background: linear-gradient(135deg, var(--brand-strong), var(--brand-strong));
+  border-color: transparent;
+}
+
+[data-theme="light"] .btn-race {
+  color: #ffffff;
+}
+
+.race-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.race-lane {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+
+.race-lane-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.race-lane-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.race-lane-status {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.race-lane.done .race-lane-status {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.race-lane.failed .race-lane-status {
+  color: var(--danger);
+}
+
+.race-layout {
+  display: flex;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.race-results {
+  flex: 0 0 260px;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.race-preview {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-panel);
+  height: 55vh;
+}
+
+.race-preview-frame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  background: var(--bg-panel);
+}
+
+@media (max-width: 680px) {
+  .race-layout {
+    flex-direction: column;
+  }
+  .race-results {
+    flex: 0 0 auto;
+    max-height: 30vh;
+  }
+  .race-preview {
+    height: 40vh;
+  }
+}
+
+.race-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.race-card:hover {
+  border-color: var(--border-strong);
+}
+
+.race-card.active {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand);
+}
+
+.race-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.race-card-name {
+  font-weight: 600;
+}
+
+.race-card-score {
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.race-card-summary {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-faint);
+}
