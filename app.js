@@ -303,14 +303,22 @@
 
   /* ---------------- 演示模式（模拟流式生成） ---------------- */
 
-  function buildMockApp(prompt, storageKey) {
+  function buildMockApp(prompt, storageKey, variant) {
     const title = (prompt || "我的应用").replace(/[<>&"]/g, "").slice(0, 24) || "我的应用";
     const storage = "atoms-mock-" + (storageKey || "default");
+    const KEY = JSON.stringify(storage);
+    const TV = ':root{--bg:#0f1216;--text:#e8eaed;--card:#161a20;--border:#23272e;--input:#0f1216;--accent:#0fdc78;--accent-ink:#04130a;--muted:#6b7480;--danger:#f87454}:root[data-theme="light"]{--bg:#f5f6f8;--text:#1a1c1e;--card:#fff;--border:#e2e4e8;--input:#fff;--accent:#0ab861;--accent-ink:#fff;--muted:#8a929c;--danger:#f87454}';
+    if (variant === 1) return visualApp(title, storage, KEY, TV);
+    if (variant === 2) return enhancedApp(title, storage, KEY, TV);
+    return basicApp(title, storage, KEY, TV);
+  }
+
+  function basicApp(title, storage, KEY, TV) {
     return `<!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 <style>
-:root{--bg:#0f1216;--text:#e8eaed;--card:#161a20;--border:#23272e;--input:#0f1216;--accent:#0fdc78;--accent-ink:#04130a;--muted:#6b7480;--danger:#f87454}:root[data-theme="light"]{--bg:#f5f6f8;--text:#1a1c1e;--card:#fff;--border:#e2e4e8;--input:#fff;--accent:#0ab861;--accent-ink:#fff;--muted:#8a929c;--danger:#f87454}
+${TV}
 *{box-sizing:border-box;margin:0}
 body{font-family:system-ui,-apple-system,"PingFang SC",sans-serif;background:var(--bg);color:var(--text);padding:24px;max-width:520px;margin:0 auto}
 h1{font-size:22px;margin-bottom:6px}
@@ -331,7 +339,7 @@ li{display:flex;justify-content:space-between;align-items:center;padding:11px 2p
 <div class="card"><form id="f"><input id="i" placeholder="记录一条想法"><button type="submit">添加</button></form></div>
 <ul id="l"></ul>
 <script>
-var KEY=${JSON.stringify(storage)};
+var KEY=${KEY};
 var notes=JSON.parse(localStorage.getItem(KEY)||'[]');
 function render(){
   var ul=document.getElementById('l');
@@ -353,7 +361,129 @@ render();
 </html>`;
   }
 
-  function mockStreamChat(messages, signal, onChunk, storageKey) {
+  function visualApp(title, storage, KEY, TV) {
+    return `<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<style>
+${TV}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,-apple-system,"PingFang SC",sans-serif;background:linear-gradient(135deg,var(--bg),var(--card));color:var(--text);padding:24px;max-width:520px;margin:0 auto;min-height:100vh}
+h1{font-size:24px;margin-bottom:6px;background:linear-gradient(90deg,var(--accent),#6ee7ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+.card{background:var(--card);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:transform .2s ease,box-shadow .2s ease}
+.card:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.24)}
+form{display:flex;gap:8px}
+input{flex:1;padding:11px 14px;border:1px solid var(--border);border-radius:10px;background:var(--input);color:var(--text);font-size:14px;transition:border-color .2s}
+input:focus{outline:none;border-color:var(--accent)}
+button{background:linear-gradient(135deg,var(--accent),#34d399);color:var(--accent-ink);border:none;border-radius:10px;padding:11px 18px;font-weight:600;cursor:pointer;transition:transform .15s ease}
+button:hover{transform:scale(1.05)}
+ul{list-style:none;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;border-bottom:1px solid var(--border);animation:fadein .3s ease}
+.del{background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px;transition:transform .15s}
+.del:hover{transform:scale(1.2)}
+.empty{color:var(--muted);font-size:13px}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<h1>✨ ${title}</h1>
+<div class="sub">视觉版 · 演示模式生成的示例应用</div>
+<div class="card"><form id="f"><input id="i" placeholder="记录一条想法"><button type="submit">添加</button></form></div>
+<ul id="l"></ul>
+<script>
+var KEY=${KEY};
+var notes=JSON.parse(localStorage.getItem(KEY)||'[]');
+function render(){
+  var ul=document.getElementById('l');
+  ul.innerHTML='';
+  if(!notes.length){ul.innerHTML='<div class="empty">还没有记录，添加一条吧 ✨</div>';return}
+  var rev=notes.slice().reverse();
+  rev.forEach(function(n,idx){
+    var oi=notes.length-1-idx;
+    var li=document.createElement('li');
+    li.innerHTML='<span>'+n+'</span><button class="del" data-i="'+oi+'">✕</button>';
+    ul.appendChild(li);
+  });
+  document.querySelectorAll('.del').forEach(function(b){b.onclick=function(){notes.splice(Number(b.dataset.i),1);localStorage.setItem(KEY,JSON.stringify(notes));render()}});
+}
+document.getElementById('f').onsubmit=function(e){e.preventDefault();var v=document.getElementById('i').value.trim();if(v){notes.push(v);localStorage.setItem(KEY,JSON.stringify(notes));this.reset();render()}};
+render();
+</script>
+</body>
+</html>`;
+  }
+
+  function enhancedApp(title, storage, KEY, TV) {
+    return `<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<style>
+${TV}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,-apple-system,"PingFang SC",sans-serif;background:var(--bg);color:var(--text);padding:24px;max-width:560px;margin:0 auto}
+h1{font-size:22px;margin-bottom:6px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+.card{background:var(--card);border-radius:14px;padding:18px;margin-bottom:14px}
+.stats{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;flex:1;margin:0 12px}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .3s ease}
+.count{font-size:13px;color:var(--muted);white-space:nowrap}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input{flex:1;min-width:140px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--input);color:var(--text);font-size:14px}
+select{padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--input);color:var(--text);font-size:14px}
+button{background:var(--accent);color:var(--accent-ink);border:none;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer}
+ul{list-style:none;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--border)}
+li input[type=checkbox]{flex:0 0 auto}
+li .txt{flex:1;font-size:14px}
+li .tag{font-size:11px;color:var(--muted);background:var(--input);border:1px solid var(--border);border-radius:20px;padding:2px 8px;white-space:nowrap}
+li.done .txt{text-decoration:line-through;color:var(--muted)}
+.del{background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px}
+.empty{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<h1>🚀 ${title}</h1>
+<div class="sub">增强版 · 演示模式生成的示例应用（含分类与完成统计）</div>
+<div class="card">
+  <div class="stats"><span class="count" id="c">0/0 已完成</span><div class="bar"><i id="b"></i></div></div>
+  <form id="f">
+    <input id="i" placeholder="记录一条待办">
+    <select id="t"><option>工作</option><option>生活</option><option>学习</option></select>
+    <button type="submit">添加</button>
+  </form>
+</div>
+<ul id="l"></ul>
+<script>
+var KEY=${KEY};
+var items=JSON.parse(localStorage.getItem(KEY)||'[]');
+function save(){localStorage.setItem(KEY,JSON.stringify(items))}
+function render(){
+  var ul=document.getElementById('l');ul.innerHTML='';
+  var done=items.filter(function(x){return x.done}).length;
+  document.getElementById('c').textContent=done+'/'+items.length+' 已完成';
+  document.getElementById('b').style.width=(items.length?(done/items.length*100):0)+'%';
+  if(!items.length){ul.innerHTML='<div class="empty">还没有待办，添加一条吧</div>';return}
+  var rev=items.slice().reverse();
+  rev.forEach(function(it,idx){
+    var oi=items.length-1-idx;
+    var li=document.createElement('li');
+    li.className=it.done?'done':'';
+    li.innerHTML='<input type="checkbox" data-i="'+oi+'"'+(it.done?' checked':'')+'><span class="txt">'+it.text+'</span><span class="tag">'+it.tag+'</span><button class="del" data-i="'+oi+'">✕</button>';
+    ul.appendChild(li);
+  });
+  document.querySelectorAll('li input[type=checkbox]').forEach(function(c){c.onchange=function(){items[Number(c.dataset.i)].done=c.checked;save();render()}});
+  document.querySelectorAll('.del').forEach(function(b){b.onclick=function(){items.splice(Number(b.dataset.i),1);save();render()}});
+}
+document.getElementById('f').onsubmit=function(e){e.preventDefault();var v=document.getElementById('i').value.trim();if(!v)return;items.push({text:v,tag:document.getElementById('t').value,done:false});save();this.reset();render()};
+render();
+</script>
+</body>
+</html>`;
+  }
+
+  function mockStreamChat(messages, signal, onChunk, storageKey, variant) {
     return new Promise((resolve, reject) => {
       const last = messages.filter((m) => m.role === "user").pop();
       let prompt = "";
@@ -363,7 +493,7 @@ render();
         prompt = (m ? m[1] : last.content).trim();
       }
       const intro = "这是演示模式生成的示例应用。\n";
-      const full = intro + "```html\n" + buildMockApp(prompt, storageKey) + "\n```";
+      const full = intro + "```html\n" + buildMockApp(prompt, storageKey, variant) + "\n```";
       let i = 0;
       const tick = () => {
         if (signal && signal.aborted) {
@@ -597,7 +727,7 @@ render();
         };
         try {
           if (useDemo) {
-            await mockStreamChat(messages, controller.signal, onChunk, project.id + "-race-" + idx);
+            await mockStreamChat(messages, controller.signal, onChunk, project.id + "-race-" + idx, idx);
           } else {
             await streamChat(state.settings, messages, controller.signal, onChunk);
           }
