@@ -589,6 +589,10 @@ render();
       if (!aborted && project && project.versions.length !== 0) {
         addRetryButton(streamingMsg, prompt, isIteration);
       }
+      // 新建项目首轮失败会被清理并清空对话，用 toast 保留错误提示
+      if (!aborted && project && project.versions.length === 0) {
+        toast("生成失败：" + e.message);
+      }
       // 若本次新建的项目尚未生成任何版本，则清理掉，避免残留空项目
       cleanupEmptyProject(project, prompt);
       setGeneratingUI(false);
@@ -608,6 +612,10 @@ render();
       streamingMsg.classList.add("summary");
       if (project && project.versions.length !== 0) {
         addRetryButton(streamingMsg, prompt, isIteration);
+      }
+      // 新建项目解析失败同样会被清理，用 toast 保留提示
+      if (project && project.versions.length === 0) {
+        toast("未能解析出有效的 HTML 代码，请重试。");
       }
       cleanupEmptyProject(project, prompt);
       setGeneratingUI(false);
@@ -759,7 +767,12 @@ render();
 
     const ok = results.filter((r) => r.score >= 0).sort((a, b) => b.score - a.score);
     if (!ok.length) {
-      appendMessage("assistant", aborted ? "已停止生成。" : "赛马生成失败，请重试。");
+      const failMsg = aborted ? "已停止生成。" : "赛马生成失败，请重试。";
+      appendMessage("assistant", failMsg);
+      // 新建项目赛马失败会被清理并清空对话，用 toast 保留错误提示
+      if (!aborted && project && project.versions.length === 0) {
+        toast("赛马生成失败，请重试。");
+      }
       cleanupEmptyProject(project, prompt);
       return;
     }
